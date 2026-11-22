@@ -1,4 +1,4 @@
-import { StringEnum, Type, type Static } from "@earendil-works/pi-ai";
+import { Type, type Static } from "typebox";
 import type { AutocompleteItem } from "@earendil-works/pi-tui";
 import {
   buildSessionContext,
@@ -17,6 +17,7 @@ import { registerStateRenderer, stateTreeLabel } from "./renderers.js";
 import { showReviewUi } from "./review-ui.js";
 import { showSelectionUi } from "./selection-ui.js";
 import { showStartChoice } from "./start-ui.js";
+import { StringEnum } from "./string-enum.js";
 import { parseSurfaceRequest, resolvePlanningSurface, surfaceCompletions, type PlanningSurfaceRequest } from "./surface-ui.js";
 import { openReviewWebUi, type ReviewWebUiServerHandle } from "./review-webui.js";
 
@@ -332,7 +333,8 @@ export default function (pi: ExtensionAPI) {
   // Keep a user-created DraftPlan visible to the next Agent turn without
   // starting a turn automatically after the user saves the UI.
   pi.on("before_agent_start", async (event) => {
-    if (!transaction || event.prompt.startsWith(START_PROMPT_PREFIX)) return;
+    // Runs started by a custom message carry no prompt; only user turns get the handoff.
+    if (!transaction || event.messageType !== "user" || event.prompt.startsWith(START_PROMPT_PREFIX)) return;
     const currentDraft = draft ?? emptyDraft(transaction.id);
     return {
       message: {

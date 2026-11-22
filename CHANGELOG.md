@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Supports Pi `1.5.0` and later. Host packages are declared as `*` peers, development typechecks against Pi `1.6.0`, and tool schemas use a local TypeBox `StringEnum` instead of pi-ai's, whose 1.5.0 return type widened the request union to `unknown`.
+
+### Fixed
+
+- `before_agent_start` ignores runs started by a custom message, which carry no `prompt`; an active transaction no longer throws instead of skipping the DraftPlan handoff.
+
 ## [0.7.5] - 2026-10-22
 
 ### Changed

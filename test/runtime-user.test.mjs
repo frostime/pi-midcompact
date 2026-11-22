@@ -18,7 +18,7 @@ test("User-first start sends a waiting prompt, then opens Selection without furt
   assert.match(pi.sentUserMessages[0], /FINAL STATE: USER MANUAL/);
   assert.match(pi.sentUserMessages[0], /Acknowledge with OK only/);
   assert.match(pi.sentUserMessages[0], /later request, read the `midcompact` skill before doing any planning work/i);
-  const startHandoff = await pi.emit("before_agent_start", { prompt: pi.sentUserMessages[0] }, toolCtx);
+  const startHandoff = await pi.emit("before_agent_start", { messageType: "user", prompt: pi.sentUserMessages[0] }, toolCtx);
   assert.equal(startHandoff, undefined, "the startup prompt already carries its own guidance");
   assert.equal(entries.some(e => e.customType === "midcompact-transaction"), true);
   assert.equal(entries.some(e => e.customType === "midcompact-selection"), false);
@@ -95,7 +95,7 @@ test("Agent discovers an existing user DraftPlan via plan show after handoff", a
   await tool.execute("tc-preadd", { request: { action: "plan_add", start: "a0001", end: "a0002" } }, null, null, toolCtx);
 
   await pi.emit("agent_settled", { type: "agent_settled" }, toolCtx);
-  const handoff = await pi.emit("before_agent_start", { prompt: "continue the current midcompact draft" }, toolCtx);
+  const handoff = await pi.emit("before_agent_start", { messageType: "user", prompt: "continue the current midcompact draft" }, toolCtx);
   assert.match(handoff.message.content, /persisted plan/);
   assert.match(handoff.message.content, /read the `midcompact` skill first/i);
   assert.match(handoff.message.content, /plan.*show/);
@@ -113,6 +113,27 @@ test("Agent discovers an existing user DraftPlan via plan show after handoff", a
   assert.match(shown.content[0].text, /to: Assistant: old exploration/);
   assert.match(shown.content[0].text, /summary: <pending>/);
   assert.equal(entries.filter(entry => entry.customType === "midcompact-draft").length, draftEntriesBeforeShow);
+});
+
+test("A custom-message run during an active transaction neither throws nor injects the handoff", async () => {
+  const entries = [
+    { type: "message", id: "e1", parentId: null, message: user("phase one", 1) },
+    { type: "message", id: "e2", parentId: "e1", message: assistant("old exploration", 2) },
+  ];
+  const { pi, toolCtx, commandCtx } = setupRuntime(entries);
+  await pi.emit("session_start", { reason: "startup" }, toolCtx);
+  toolCtx.ui.selectResults = [1, 1]; // User manual, then TUI Selection
+  toolCtx.ui.customInputs = ["s"];
+  await pi.commands.get("midcompact:start").handler("", commandCtx);
+  assert.equal(entries.some(entry => entry.customType === "midcompact-transaction"), true);
+
+  // Pi fires this hook for runs started by a custom message too; those events carry
+  // no `prompt`, so the hook must not assume one.
+  const handoff = await pi.emit("before_agent_start", {
+    messageType: "custom",
+    message: { role: "custom", customType: "peer-mail", content: "mail arrived", display: true },
+  }, toolCtx);
+  assert.equal(handoff, undefined, "custom-message runs must not receive the DraftPlan handoff");
 });
 
 test("Selection command validates arguments, offers an explicit chooser, and never defaults a surface", async () => {
