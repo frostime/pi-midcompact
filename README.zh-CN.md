@@ -106,7 +106,7 @@ pi install npm:pi-midcompact
 pi install git:github.com/frostime/pi-midcompact
 ```
 
-安装后重启 Pi，或运行 `/reload`。此扩展适用于 Pi `0.84.x`。
+安装后重启 Pi，或运行 `/reload`。需要 Pi `1.5.0` 或更高版本。
 
 ## 使用方法
 

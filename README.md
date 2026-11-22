@@ -106,7 +106,7 @@ From GitHub:
 pi install git:github.com/frostime/pi-midcompact
 ```
 
-Restart Pi or run `/reload` after installation. The extension is built for Pi `0.84.x`.
+Restart Pi or run `/reload` after installation. Requires Pi `1.5.0` or later.
 
 ## Use It
 
