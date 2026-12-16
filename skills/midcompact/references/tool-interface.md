@@ -1,5 +1,7 @@
 # Tool Call Patterns
 
+Planning actions (`inspect`, `measure`, `locate_ref`, `locate_search`, `plan_*`) use the `midcompact` tool during an active transaction. Committed-block recall (`recall_list`, `recall_read`) uses the `midcompact_recall` tool without a transaction.
+
 Use the schema for fields/defaults. Follow only the steps needed. Example refs and summaries must be replaced with verified content.
 
 ## Survey where context space goes
@@ -64,6 +66,8 @@ Split around protected atoms. Causes include ambiguous tool protocol (nonlocal, 
 Only the user runs `/midcompact:close-webui` to close Selection/Review WebUI, including a server stuck shutting down. It keeps the saved plan and transaction, but does not save unsaved browser edits. Interactive UI asks for confirmation; without interactive UI, the command warns and closes. If no WebUI is open, it reports that and changes no planning lock. It never releases an Agent-held lock. This is a user command, not a tool action.
 
 ## Retrieve committed evidence
+
+Call `midcompact_recall`:
 
 ```json
 {"request":{"action":"recall_list","pattern":"timeout"}}

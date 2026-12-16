@@ -15,10 +15,10 @@ Runtime instructions take precedence.
 
 | Signal | Action |
 |---|---|
-| Runtime says `FINAL STATE: USER MANUAL` | Reply exactly `OK` and stop. Ask nothing and call no midcompact tool; wait for the user's later request. |
-| Runtime says `FINAL STATE: AGENT DIRECT` | Call `request={action:"inspect"}` first, then establish the direction. |
-| A persisted plan exists and the user asks to continue | Call `request={action:"plan_show"}` first, then establish the direction. |
-| Current work needs originals from a committed block | Go to **Recall**. Do not establish a direction or plan. |
+| Runtime says `FINAL STATE: USER MANUAL` | Reply exactly `OK` and stop. Ask nothing and call no `midcompact` tool; wait for the user's later request. |
+| Runtime says `FINAL STATE: AGENT DIRECT` | Call `midcompact(request={action:"inspect"})` first, then establish the direction. |
+| A persisted plan exists and the user asks to continue | Call `midcompact(request={action:"plan_show"})` first, then establish the direction. |
+| Current work needs originals from a committed block | Go to **Recall** (`midcompact_recall`). Do not establish a direction or plan. |
 
 ## Establish the direction
 
@@ -95,8 +95,8 @@ If a WebUI planning lock still blocks you after the browser is closed, ask the u
 
 ## Recall
 
-Recall needs no transaction and changes no plan. Projected summaries carry block ids. If unknown, use `request={action:"recall_list",pattern:"..."}` to search ids, topics, and summaries, not originals.
+Use the `midcompact_recall` tool. Recall needs no transaction and changes no plan. Projected summaries carry block ids. If unknown, use `midcompact_recall(request={action:"recall_list",pattern:"..."})` to search ids, topics, and summaries, not originals.
 
-Read with `request={action:"recall_read",block:"c0001"}`. If truncated, retry with `detail:"full"`. If still truncated, report that the omitted evidence is unavailable; do not infer it.
+Read with `midcompact_recall(request={action:"recall_read",block:"c0001"})`. If truncated, retry with `detail:"full"`. If still truncated, report that the omitted evidence is unavailable; do not infer it.
 
 `a...` refs are transaction-local; `d...` is a range id and `c...` a block id. Inventory `g...` labels are display-only; use the listed `a...` refs in calls.

@@ -23,11 +23,14 @@ class FakeSessionManager {
 }
 
 class FakePi {
-  constructor(sm) {
+  constructor(sm, options = {}) {
     this.sm = sm;
     this.handlers = new Map();
     this.commands = new Map();
     this.tools = new Map();
+    this.activeTools = [...(options.initialActiveTools ?? ["read", "bash", "edit", "write"])];
+    this.setActiveToolsCalls = [];
+    this.settings = options.settings ?? {};
     this.entryRenderers = new Map();
     this.labels = new Map();
     this.sentUserMessages = [];
@@ -39,7 +42,18 @@ class FakePi {
     this.handlers.set(name, list);
   }
   registerCommand(name, def) { this.commands.set(name, def); }
-  registerTool(def) { this.tools.set(def.name, def); }
+  registerTool(def) {
+    this.tools.set(def.name, def);
+    if (def.defaultActive !== false && !this.activeTools.includes(def.name)) {
+      this.activeTools.push(def.name);
+    }
+  }
+  getActiveTools() { return [...this.activeTools]; }
+  setActiveTools(toolNames) {
+    this.activeTools = [...toolNames];
+    this.setActiveToolsCalls.push([...toolNames]);
+  }
+  getSettings() { return this.settings; }
   registerEntryRenderer(type, renderer) { this.entryRenderers.set(type, renderer); }
   appendEntry(customType, data) {
     const id = `x${++this.counter}`;
@@ -141,9 +155,9 @@ function makeCommandCtx(pi, sm, base) {
 const user = (text, timestamp) => ({ role: "user", content: text, timestamp });
 const assistant = (text, timestamp) => ({ role: "assistant", content: [{ type: "text", text }], timestamp });
 
-function setupRuntime(entries) {
+function setupRuntime(entries, options = {}) {
   const sm = new FakeSessionManager(entries, entries.at(-1)?.id ?? null);
-  const pi = new FakePi(sm);
+  const pi = new FakePi(sm, options);
   const toolCtx = makeBaseCtx(sm);
   const commandCtx = makeCommandCtx(pi, sm, toolCtx);
   extensionFactory(pi);

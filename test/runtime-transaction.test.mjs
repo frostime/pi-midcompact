@@ -40,4 +40,80 @@ test("reload restores transaction startMode and draft", async () => {
   const statusNotify = freshCtx.ui.messages.at(-1).text;
   assert.match(statusNotify, /user-first/);
   assert.match(statusNotify, /d1/);
+  assert.equal(pi.getActiveTools().includes("midcompact"), true);
+});
+
+test("on-demand tool activation preserves unrelated active tools and deactivates planning on abort", async () => {
+  const entries = [
+    { type: "message", id: "e1", parentId: null, message: user("phase one", 1) },
+    { type: "message", id: "e2", parentId: "e1", message: assistant("old exploration", 2) },
+  ];
+  const { pi, toolCtx, commandCtx } = setupRuntime(entries, {
+    initialActiveTools: ["read", "bash", "tool_search", "mcp__demo__ping"],
+  });
+
+  await pi.emit("session_start", { reason: "startup" }, toolCtx);
+  assert.deepEqual(pi.getActiveTools(), ["read", "bash", "tool_search", "mcp__demo__ping"]);
+  assert.equal(pi.setActiveToolsCalls.length, 0, "clean startup must not call setActiveTools redundantly");
+
+  toolCtx.ui.selectResults = [0]; // Agent direct
+  await pi.commands.get("midcompact:start").handler("", commandCtx);
+  assert.deepEqual(pi.getActiveTools(), ["read", "bash", "tool_search", "mcp__demo__ping", "midcompact"]);
+
+  await pi.emit("agent_settled", { type: "agent_settled" }, toolCtx);
+  await pi.commands.get("midcompact:abort").handler("", commandCtx);
+  assert.deepEqual(pi.getActiveTools(), ["read", "bash", "tool_search", "mcp__demo__ping"]);
+});
+
+test("activateToolsOnDemand: false keeps both midcompact tools always active", async () => {
+  const entries = [
+    { type: "message", id: "e1", parentId: null, message: user("phase one", 1) },
+    { type: "message", id: "e2", parentId: "e1", message: assistant("old exploration", 2) },
+  ];
+  const { pi, toolCtx, commandCtx } = setupRuntime(entries, {
+    settings: { "npm:pi-midcompact": { activateToolsOnDemand: false } },
+  });
+
+  await pi.emit("session_start", { reason: "startup" }, toolCtx);
+  assert.equal(pi.getActiveTools().includes("midcompact"), true);
+  assert.equal(pi.getActiveTools().includes("midcompact_recall"), true);
+
+  toolCtx.ui.selectResults = [0]; // Agent direct
+  await pi.commands.get("midcompact:start").handler("", commandCtx);
+  await pi.emit("agent_settled", { type: "agent_settled" }, toolCtx);
+  await pi.commands.get("midcompact:abort").handler("", commandCtx);
+  assert.equal(pi.getActiveTools().includes("midcompact"), true);
+  assert.equal(pi.getActiveTools().includes("midcompact_recall"), true);
+});
+
+test("invalid activateToolsOnDemand warns once per session and falls back to on-demand behavior", async () => {
+  const entries = [
+    { type: "message", id: "e1", parentId: null, message: user("phase one", 1) },
+    { type: "message", id: "e2", parentId: "e1", message: assistant("old exploration", 2) },
+  ];
+  const { pi, toolCtx, commandCtx } = setupRuntime(entries, {
+    settings: { "npm:pi-midcompact": { activateToolsOnDemand: "no" } },
+  });
+
+  await pi.emit("session_start", { reason: "startup" }, toolCtx);
+  const warnings = toolCtx.ui.messages.filter(m => m.level === "warning" && /activateToolsOnDemand/.test(m.text));
+  assert.equal(warnings.length, 1);
+  assert.equal(pi.getActiveTools().includes("midcompact"), false);
+  assert.equal(pi.getActiveTools().includes("midcompact_recall"), false);
+
+  await commandCtx.navigateTree("e1", { summarize: false });
+  const warningsAfterTree = toolCtx.ui.messages.filter(m => m.level === "warning" && /activateToolsOnDemand/.test(m.text));
+  assert.equal(warningsAfterTree.length, 1, "tree navigation must not repeat the invalid-settings warning");
+});
+
+test("midcompact_recall rejects cross-branch fields via runtime closure backstop", async () => {
+  const entries = [{ type: "message", id: "e1", parentId: null, message: user("phase one", 1) }];
+  const { pi, toolCtx } = setupRuntime(entries);
+  const recallTool = pi.tools.get("midcompact_recall");
+
+  const listWithBlock = await recallTool.execute("tc-r1", { request: { action: "recall_list", block: "c0001" } }, null, null, toolCtx);
+  assert.match(listWithBlock.content[0].text, /Error: recall_list does not accept: block/);
+
+  const readWithPattern = await recallTool.execute("tc-r2", { request: { action: "recall_read", block: "c0001", pattern: "foo" } }, null, null, toolCtx);
+  assert.match(readWithPattern.content[0].text, /Error: recall_read does not accept: pattern/);
 });

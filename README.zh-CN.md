@@ -106,7 +106,24 @@ pi install npm:pi-midcompact
 pi install git:github.com/frostime/pi-midcompact
 ```
 
-安装后重启 Pi，或运行 `/reload`。需要 Pi `1.5.0` 或更高版本。
+安装后重启 Pi，或运行 `/reload`。需要 Pi `1.6.0` 或更高版本。
+
+### 配置
+
+默认情况下，`pi-midcompact` 按需激活工具，避免普通空闲会话白白携带工具声明：
+
+- 规划工具 `midcompact` 仅在事务进行期间激活（`/midcompact:start` 开启，`/midcompact:commit` 或 `/midcompact:abort` 结束后自动关闭）。
+- 回查工具 `midcompact_recall` 仅在当前会话树分支存在已提交的压缩块时激活。
+
+如需关闭按需激活、让两个工具始终常驻（例如为了避免在不支持对话中途新增工具的 Provider 上于进入事务时触发一次前缀缓存重建），可在 Pi 的 `settings.json` 中添加以下配置后执行 `/reload`：
+
+```json
+{
+  "npm:pi-midcompact": {
+    "activateToolsOnDemand": false
+  }
+}
+```
 
 ## 使用方法
 
