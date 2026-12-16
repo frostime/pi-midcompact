@@ -17,6 +17,7 @@ const reviewWebMod = await import(new URL("review-webui.js", ROOT));
 const previewFixturesMod = await import(new URL("../dev/review-webui-fixtures.js", ROOT));
 const planningLockMod = await import(new URL("planning-lock.js", ROOT));
 const settingsMod = await import(new URL("settings.js", ROOT));
+const piVersionMod = await import(new URL("pi-version.js", ROOT));
 
 const { buildAtoms, locateAtoms, locateAtomMatches, formatLocatedAtom, MAX_LOCATE_MATCHES } = atomsMod;
 const { addDraftRange, addPendingRanges, emptyDraft, formatDraft, isReviewReady, replaceDraftRanges } = planMod;
@@ -42,6 +43,7 @@ const messagesMod = await import(new URL("messages.js", ROOT));
 const { renderMessage } = messagesMod;
 const { emptyPlanningLock, agentCanMutate, tryAcquireUi, acquireAgent, releaseAgent, releaseUi } = planningLockMod;
 const { readMidcompactSettings, MIDCOMPACT_SETTINGS_KEY } = settingsMod;
+const { isVersionBelow, MINIMUM_PI_VERSION } = piVersionMod;
 
 function entry(id, message, parentId = null) {
   return { type: "message", id, parentId, message };
@@ -898,6 +900,19 @@ test("planning lock: release is a no-op for the other owner", () => {
 });
 
 // ---- Extension settings ----
+
+test("isVersionBelow compares numeric major.minor.patch and ignores unparsable versions", () => {
+  assert.equal(MINIMUM_PI_VERSION, "1.6.0");
+  assert.equal(isVersionBelow("1.5.0", MINIMUM_PI_VERSION), true);
+  assert.equal(isVersionBelow("1.5.9", MINIMUM_PI_VERSION), true);
+  assert.equal(isVersionBelow("v1.5.2", MINIMUM_PI_VERSION), true);
+  assert.equal(isVersionBelow("1.6.0", MINIMUM_PI_VERSION), false);
+  assert.equal(isVersionBelow("1.6.1", MINIMUM_PI_VERSION), false);
+  assert.equal(isVersionBelow("1.10.0", MINIMUM_PI_VERSION), false);
+  assert.equal(isVersionBelow("2.0.0", MINIMUM_PI_VERSION), false);
+  assert.equal(isVersionBelow("1.6.0-beta", MINIMUM_PI_VERSION), false);
+  assert.equal(isVersionBelow("dev", MINIMUM_PI_VERSION), false);
+});
 
 test("readMidcompactSettings defaults activateToolsOnDemand to true and flags non-boolean values", () => {
   assert.deepEqual(readMidcompactSettings(undefined), { settings: { activateToolsOnDemand: true }, invalid: false });

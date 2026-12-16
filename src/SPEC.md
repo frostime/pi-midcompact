@@ -112,6 +112,9 @@ package.json → `pi.extensions`).
     blocks; `session_start`, `session_tree`, start, commit, and abort sync
     active tools incrementally without disturbing unrelated active tools. When
     `false`, both tools are activated on `session_start` and remain active.
+    Pi releases older than `1.6.0` are unsupported but not blocked: startup
+    warns once with the running and required versions and keeps the normal
+    behavior.
   Former second-level discriminators (plan `op`, locate ref-vs-filter, recall
   list-vs-render, inspect inventory-vs-spans) remain flattened into branches so
   field legality is schema-visible.

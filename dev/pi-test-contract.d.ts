@@ -109,6 +109,8 @@ declare module "@earendil-works/pi-coding-agent" {
     getSettings(): Record<string, unknown>;
   }
 
+  export const VERSION: string;
+
   export function buildSessionContext(
     entries: readonly SessionEntry[],
     leafId?: string,

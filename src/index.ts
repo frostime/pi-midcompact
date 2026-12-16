@@ -1,6 +1,7 @@
 import { Type, type Static } from "typebox";
 import type { AutocompleteItem } from "@earendil-works/pi-tui";
 import {
+  VERSION as PI_VERSION,
   buildSessionContext,
   type ExtensionAPI,
   type ExtensionCommandContext,
@@ -60,6 +61,7 @@ import {
   MIDCOMPACT_SETTINGS_KEY,
   readMidcompactSettings,
 } from "./settings.js";
+import { MINIMUM_PI_VERSION, isVersionBelow } from "./pi-version.js";
 import {
   acquireAgent,
   emptyPlanningLock,
@@ -288,6 +290,14 @@ export default function (pi: ExtensionAPI) {
   const planningLock: PlanningLockState = emptyPlanningLock();
   const activeWebUis = new Set<ActiveWebUi>();
 
+  function warnIfUnsupportedPiVersion(ctx: ExtensionContext): void {
+    if (!isVersionBelow(PI_VERSION, MINIMUM_PI_VERSION)) return;
+    ctx.ui.notify(
+      `pi-midcompact requires Pi ${MINIMUM_PI_VERSION} or later (running ${PI_VERSION}). Upgrade Pi, or downgrade npm:pi-midcompact to a release that supports Pi ${PI_VERSION}.`,
+      "warning",
+    );
+  }
+
   function refreshSettings(ctx: ExtensionContext): void {
     const loaded = readMidcompactSettings(pi.getSettings());
     activateToolsOnDemand = loaded.settings.activateToolsOnDemand;
@@ -368,6 +378,7 @@ export default function (pi: ExtensionAPI) {
 
   pi.on("session_start", async (_event: unknown, ctx: ExtensionContext) => {
     await closeWebUiServers();
+    warnIfUnsupportedPiVersion(ctx);
     invalidSettingsWarned = false;
     refreshSettings(ctx);
     restoreRuntime(ctx);

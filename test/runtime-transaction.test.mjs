@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { makeBaseCtx, makeCommandCtx, setupRuntime, user, assistant } from "./runtime-helpers.mjs";
+import { setMockPiVersion } from "../.test-dist/node_modules/@earendil-works/pi-coding-agent/index.js";
 
 test("commit rejects a pending (empty) summary", async () => {
   const entries = [
@@ -104,6 +105,33 @@ test("invalid activateToolsOnDemand warns once per session and falls back to on-
   await commandCtx.navigateTree("e1", { summarize: false });
   const warningsAfterTree = toolCtx.ui.messages.filter(m => m.level === "warning" && /activateToolsOnDemand/.test(m.text));
   assert.equal(warningsAfterTree.length, 1, "tree navigation must not repeat the invalid-settings warning");
+});
+
+test("session_start warns when Pi is older than the minimum version, then keeps working", async () => {
+  const entries = [
+    { type: "message", id: "e1", parentId: null, message: user("phase one", 1) },
+    { type: "message", id: "e2", parentId: "e1", message: assistant("old exploration", 2) },
+  ];
+  try {
+    setMockPiVersion("1.5.2");
+    const { pi, toolCtx, commandCtx } = setupRuntime(entries);
+    await pi.emit("session_start", { reason: "startup" }, toolCtx);
+    const warnings = toolCtx.ui.messages.filter(m => m.level === "warning" && /requires Pi 1\.6\.0/.test(m.text));
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0].text, /running 1\.5\.2/);
+    assert.match(warnings[0].text, /downgrade npm:pi-midcompact/);
+
+    toolCtx.ui.selectResults = [0]; // Agent direct
+    await pi.commands.get("midcompact:start").handler("", commandCtx);
+    assert.equal(pi.getActiveTools().includes("midcompact"), true);
+  } finally {
+    setMockPiVersion("1.6.0");
+  }
+
+  const supported = setupRuntime(entries);
+  await supported.pi.emit("session_start", { reason: "startup" }, supported.toolCtx);
+  const versionWarnings = supported.toolCtx.ui.messages.filter(m => m.level === "warning" && /requires Pi/.test(m.text));
+  assert.equal(versionWarnings.length, 0);
 });
 
 test("midcompact_recall rejects cross-branch fields via runtime closure backstop", async () => {

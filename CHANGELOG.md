@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Sessions started on Pi older than `1.6.0` now show a startup warning that this release requires Pi `1.6.0` or later and suggest upgrading Pi or downgrading `npm:pi-midcompact`. Older hosts keep running without being blocked.
 - Projected compression summaries now reference `midcompact_recall(request={action:"recall_read", block:"..."})` instead of the obsolete single-tool `recall` call shape.
 - `before_agent_start` ignores runs started by a custom message, which carry no `prompt`; an active transaction no longer throws instead of skipping the DraftPlan handoff.
 
