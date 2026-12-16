@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-17
+
 ### Added
 
 - Split original-history recall into a dedicated `midcompact_recall` tool (`recall_list` and `recall_read`), leaving `midcompact` with the 9 transaction-gated planning actions.
@@ -129,7 +131,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Made User-manual handoff expose stored summaries and endpoints without assuming the shared selection is provisional.
 - Rejected commits with pending summaries, invalid or overlapping ranges, or protected atoms.
 
-[Unreleased]: https://github.com/frostime/pi-midcompact/compare/v0.7.5...HEAD
+[Unreleased]: https://github.com/frostime/pi-midcompact/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/frostime/pi-midcompact/compare/v0.7.5...v0.8.0
 [0.7.5]: https://github.com/frostime/pi-midcompact/compare/v0.7.4...v0.7.5
 [0.7.4]: https://github.com/frostime/pi-midcompact/compare/v0.7.3...v0.7.4
 [0.7.3]: https://github.com/frostime/pi-midcompact/compare/v0.7.2...v0.7.3
