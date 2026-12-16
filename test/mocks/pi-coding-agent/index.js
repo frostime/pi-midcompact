@@ -1,3 +1,9 @@
+export let VERSION = "1.6.0";
+
+export function setMockPiVersion(version) {
+  VERSION = version;
+}
+
 export function buildSessionContext(entries, leafId, byId = new Map(entries.map(e => [e.id, e]))) {
   const branch = [];
   let current = leafId ? byId.get(leafId) : undefined;

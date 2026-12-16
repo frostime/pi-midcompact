@@ -6,12 +6,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-17
+
+### Added
+
+- Split original-history recall into a dedicated `midcompact_recall` tool (`recall_list` and `recall_read`), leaving `midcompact` with the 9 transaction-gated planning actions.
+- On-demand tool activation (enabled by default): both tools register with `defaultActive: false`; `midcompact` activates only during an active transaction and `midcompact_recall` activates only when the current branch has committed blocks. Disable via `"npm:pi-midcompact": { "activateToolsOnDemand": false }` in Pi `settings.json`.
+
 ### Changed
 
-- Supports Pi `1.5.0` and later. Host packages are declared as `*` peers, development typechecks against Pi `1.6.0`, and tool schemas use a local TypeBox `StringEnum` instead of pi-ai's, whose 1.5.0 return type widened the request union to `unknown`.
+- Supports Pi `1.6.0` and later (requires Pi's `pi.getSettings()`, `defaultActive: false`, and session-restore fixes for extension-managed tool activation). Host packages remain declared as `*` peers, development typechecks against Pi `1.6.0`, and tool schemas use a local TypeBox `StringEnum` instead of pi-ai's, whose 1.5.0 return type widened the request union to `unknown`.
 
 ### Fixed
 
+- Sessions started on Pi older than `1.6.0` now show a startup warning that this release requires Pi `1.6.0` or later and suggest upgrading Pi or downgrading `npm:pi-midcompact`. Older hosts keep running without being blocked.
+- Projected compression summaries now reference `midcompact_recall(request={action:"recall_read", block:"..."})` instead of the obsolete single-tool `recall` call shape.
 - `before_agent_start` ignores runs started by a custom message, which carry no `prompt`; an active transaction no longer throws instead of skipping the DraftPlan handoff.
 
 ## [0.7.5] - 2026-10-22
@@ -122,7 +131,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Made User-manual handoff expose stored summaries and endpoints without assuming the shared selection is provisional.
 - Rejected commits with pending summaries, invalid or overlapping ranges, or protected atoms.
 
-[Unreleased]: https://github.com/frostime/pi-midcompact/compare/v0.7.5...HEAD
+[Unreleased]: https://github.com/frostime/pi-midcompact/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/frostime/pi-midcompact/compare/v0.7.5...v0.8.0
 [0.7.5]: https://github.com/frostime/pi-midcompact/compare/v0.7.4...v0.7.5
 [0.7.4]: https://github.com/frostime/pi-midcompact/compare/v0.7.3...v0.7.4
 [0.7.3]: https://github.com/frostime/pi-midcompact/compare/v0.7.2...v0.7.3

@@ -93,17 +93,31 @@ package.json → `pi.extensions`).
 
 ## External contracts (reference, don't duplicate)
 
-- Tool: one `midcompact` tool whose parameters are `{ request: <union> }` —
-  a root `type: "object"` wrapping a union of 11 single-purpose actions
-  (inspect/measure/locate_ref/locate_search/plan_show/plan_read/plan_add/
-  plan_update/plan_remove/recall_list/recall_read); each branch is closed
-  (`additionalProperties: false`), so extra fields are rejected (schema where
-  enforced, runtime backstop everywhere — a silently ignored field is a bug).
+- Tools: two tools, both registered with `defaultActive: false` and parameters
+  shaped as `{ request: <union> }` — a root `type: "object"` wrapping closed
+  (`additionalProperties: false`) action branches so extra fields are rejected
+  (schema where enforced, runtime backstop everywhere — a silently ignored
+  field is a bug). The `request` wrapper exists because some providers (e.g.
+  DeepSeek) reject a root-level `anyOf` before the model sees the schema:
+  - `midcompact`: 9 transaction-gated planning actions
+    (`inspect`/`measure`/`locate_ref`/`locate_search`/`plan_show`/`plan_read`/
+    `plan_add`/`plan_update`/`plan_remove`).
+  - `midcompact_recall`: 2 block-recall actions (`recall_list`/`recall_read`),
+    valid without a transaction.
+  - On-demand activation: controlled by Pi setting
+    `"npm:pi-midcompact".activateToolsOnDemand` (boolean, default `true`;
+    invalid non-boolean values warn once per session and fall back to `true`).
+    When `true`, `midcompact` is active only while a transaction is active and
+    `midcompact_recall` is active only while the current branch has committed
+    blocks; `session_start`, `session_tree`, start, commit, and abort sync
+    active tools incrementally without disturbing unrelated active tools. When
+    `false`, both tools are activated on `session_start` and remain active.
+    Pi releases older than `1.6.0` are unsupported but not blocked: startup
+    warns once with the running and required versions and keeps the normal
+    behavior.
   Former second-level discriminators (plan `op`, locate ref-vs-filter, recall
-  list-vs-render, inspect inventory-vs-spans) are flattened into branches so
-  field legality is schema-visible. The `request` wrapper exists because some
-  providers (e.g. DeepSeek) reject a root-level `anyOf` before the model sees
-  the schema.
+  list-vs-render, inspect inventory-vs-spans) remain flattened into branches so
+  field legality is schema-visible.
   Details: `skills/midcompact/references/tool-interface.md`.
 - Commands: `midcompact:start|abort|commit|review|review-webui|select|select-webui|close-webui|status`;
   no composite `/midcompact`; native naming convention `name:sub` (Pi's

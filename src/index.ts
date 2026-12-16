@@ -1,6 +1,7 @@
 import { Type, type Static } from "typebox";
 import type { AutocompleteItem } from "@earendil-works/pi-tui";
 import {
+  VERSION as PI_VERSION,
   buildSessionContext,
   type ExtensionAPI,
   type ExtensionCommandContext,
@@ -56,6 +57,12 @@ import type {
   TransactionState,
 } from "./types.js";
 import {
+  ACTIVATE_TOOLS_ON_DEMAND_KEY,
+  MIDCOMPACT_SETTINGS_KEY,
+  readMidcompactSettings,
+} from "./settings.js";
+import { MINIMUM_PI_VERSION, isVersionBelow } from "./pi-version.js";
+import {
   acquireAgent,
   emptyPlanningLock,
   releaseAgent,
@@ -65,8 +72,11 @@ import {
 } from "./planning-lock.js";
 
 const TOOL_NAME = "midcompact";
+const RECALL_TOOL_NAME = "midcompact_recall";
 const TOOL_DESCRIPTION =
-  "Inspect, measure, locate, plan, or recall mid-context compression. Use the `midcompact` skill to route planning versus recall; during an active transaction, follow the runtime prompt for the state-specific first action.";
+  "Inspect, measure, locate, or plan mid-context compression during an active transaction. Read the `midcompact` skill before planning; follow the runtime prompt for the state-specific first action.";
+const RECALL_TOOL_DESCRIPTION =
+  "List or read original messages from committed midcompact blocks on the current branch. Works without an active transaction.";
 const STATUS_KEY = "midcompact";
 const START_PROMPT_PREFIX = "A mid-compaction transaction is active on a frozen anchor snapshot.";
 
@@ -187,7 +197,7 @@ const RecallReadRequest = Type.Object(
   { additionalProperties: false },
 );
 
-const Params = Type.Object(
+const PlanParams = Type.Object(
   {
     request: Type.Union([
       InspectRequest,
@@ -199,17 +209,29 @@ const Params = Type.Object(
       PlanAddRequest,
       PlanUpdateRequest,
       PlanRemoveRequest,
+    ]),
+  },
+  {
+    additionalProperties: false,
+    description: "`request.action` selects exactly one planning request shape; each shape accepts only its own fields.",
+  },
+);
+
+const RecallParams = Type.Object(
+  {
+    request: Type.Union([
       RecallListRequest,
       RecallReadRequest,
     ]),
   },
   {
     additionalProperties: false,
-    description: "`request.action` selects exactly one request shape; each shape accepts only its own fields.",
+    description: "`request.action` selects exactly one recall request shape; each shape accepts only its own fields.",
   },
 );
 
-type ToolParams = Static<typeof Params>;
+type PlanToolParams = Static<typeof PlanParams>;
+type RecallToolParams = Static<typeof RecallParams>;
 type InspectRequestType = Static<typeof InspectRequest>;
 type MeasureRequestType = Static<typeof MeasureRequest>;
 type LocateRefRequestType = Static<typeof LocateRefRequest>;
@@ -226,7 +248,7 @@ type RecallReadRequestType = Static<typeof RecallReadRequest>;
 // additionalProperties at call time, and a silently ignored field is worse
 // than a rejection. Keys are the per-branch optional/required fields besides
 // the discriminant.
-const BRANCH_FIELDS: Record<ToolParams["request"]["action"], readonly string[]> = {
+const PLANNING_BRANCH_FIELDS: Record<PlanToolParams["request"]["action"], readonly string[]> = {
   inspect: ["page_size", "cursor"],
   measure: ["candidates"],
   locate_ref: ["ref", "detail"],
@@ -236,12 +258,18 @@ const BRANCH_FIELDS: Record<ToolParams["request"]["action"], readonly string[]> 
   plan_add: ["start", "end", "summary", "topic"],
   plan_update: ["range_id", "summary", "topic"],
   plan_remove: ["range_id"],
+};
+
+const RECALL_BRANCH_FIELDS: Record<RecallToolParams["request"]["action"], readonly string[]> = {
   recall_list: ["pattern", "limit"],
   recall_read: ["block", "detail"],
 };
 
-function rejectExtraFields(request: ToolParams["request"]): void {
-  const allowed: readonly string[] = BRANCH_FIELDS[request.action];
+function rejectExtraFields<TAction extends string>(
+  request: { action: TAction },
+  allowedByAction: Record<TAction, readonly string[]>,
+): void {
+  const allowed = allowedByAction[request.action];
   const extras = Object.keys(request).filter((key) => key !== "action" && !allowed.includes(key));
   if (extras.length > 0) throw new Error(`${request.action} does not accept: ${extras.join(", ")}.`);
 }
@@ -256,9 +284,49 @@ export default function (pi: ExtensionAPI) {
   let activeState: CompressionState | undefined;
   let transaction: TransactionState | undefined;
   let draft: DraftPlan | undefined;
+  let activateToolsOnDemand = true;
+  let invalidSettingsWarned = false;
   // Runtime mutex over DraftPlan edits. Not persisted: lost on reload by design.
   const planningLock: PlanningLockState = emptyPlanningLock();
   const activeWebUis = new Set<ActiveWebUi>();
+
+  function warnIfUnsupportedPiVersion(ctx: ExtensionContext): void {
+    if (!isVersionBelow(PI_VERSION, MINIMUM_PI_VERSION)) return;
+    ctx.ui.notify(
+      `pi-midcompact requires Pi ${MINIMUM_PI_VERSION} or later (running ${PI_VERSION}). Upgrade Pi, or downgrade npm:pi-midcompact to a release that supports Pi ${PI_VERSION}.`,
+      "warning",
+    );
+  }
+
+  function refreshSettings(ctx: ExtensionContext): void {
+    const loaded = readMidcompactSettings(pi.getSettings());
+    activateToolsOnDemand = loaded.settings.activateToolsOnDemand;
+    if (loaded.invalid && !invalidSettingsWarned) {
+      invalidSettingsWarned = true;
+      ctx.ui.notify(
+        `${MIDCOMPACT_SETTINGS_KEY}.${ACTIVATE_TOOLS_ON_DEMAND_KEY} must be a boolean; using true.`,
+        "warning",
+      );
+    }
+  }
+
+  function syncActiveTools(): void {
+    const active = pi.getActiveTools();
+    const wantPlanning = !activateToolsOnDemand || Boolean(transaction);
+    const wantRecall = !activateToolsOnDemand || Boolean(activeState?.blocks.length);
+    const hasPlanning = active.includes(TOOL_NAME);
+    const hasRecall = active.includes(RECALL_TOOL_NAME);
+    if (hasPlanning === wantPlanning && hasRecall === wantRecall) return;
+
+    const next = active.filter((name) => {
+      if (name === TOOL_NAME) return wantPlanning;
+      if (name === RECALL_TOOL_NAME) return wantRecall;
+      return true;
+    });
+    if (wantPlanning && !hasPlanning) next.push(TOOL_NAME);
+    if (wantRecall && !hasRecall) next.push(RECALL_TOOL_NAME);
+    pi.setActiveTools(next);
+  }
 
   function trackWebUi(server: ReviewWebUiServerHandle, ctx: ExtensionContext, closedNotice: string): ActiveWebUi {
     const webUi: ActiveWebUi = {
@@ -305,10 +373,14 @@ export default function (pi: ExtensionAPI) {
     }
     planningLock.owner = undefined;
     updateStatus(ctx, transaction, draft, planningLock.owner);
+    syncActiveTools();
   }
 
   pi.on("session_start", async (_event: unknown, ctx: ExtensionContext) => {
     await closeWebUiServers();
+    warnIfUnsupportedPiVersion(ctx);
+    invalidSettingsWarned = false;
+    refreshSettings(ctx);
     restoreRuntime(ctx);
   });
   pi.on("session_tree", async (_event: unknown, ctx: ExtensionContext) => {
@@ -321,6 +393,8 @@ export default function (pi: ExtensionAPI) {
     activeState = undefined;
     transaction = undefined;
     draft = undefined;
+    activateToolsOnDemand = true;
+    invalidSettingsWarned = false;
     planningLock.owner = undefined;
   });
 
@@ -507,6 +581,7 @@ export default function (pi: ExtensionAPI) {
     pi.appendEntry(TXN_ENTRY, transaction);
     pi.appendEntry(DRAFT_ENTRY, draft);
     updateStatus(ctx, transaction, draft, planningLock.owner);
+    syncActiveTools();
     ctx.ui.notify(`Midcompact started at anchor ${anchorEntryId} (${startMode}-first). ${compactUsage(transaction)}`, "info");
 
     if (startMode === "agent") {
@@ -593,7 +668,7 @@ export default function (pi: ExtensionAPI) {
     const promptLines = [
       START_PROMPT_PREFIX,
       awareness,
-      "The extension provides inspect for the bounded inventory, measure for candidate spans, locate for atom details, plan_show/plan_read/plan_add/plan_update/plan_remove for one shared plan, and recall_list/recall_read for committed blocks.",
+      "The `midcompact` tool provides inspect for the bounded inventory, measure for candidate spans, locate_ref/locate_search for atom details, and plan_show/plan_read/plan_add/plan_update/plan_remove for one shared plan; `midcompact_recall` provides recall_list/recall_read for committed blocks when present.",
       "The user owns the final compression decision. You may edit the plan, but you must not commit. Preserve facts that future work still needs; local character and image counts are not token estimates.",
     ];
     if (customInstructions) promptLines.push(`User focus: ${customInstructions}`);
@@ -630,6 +705,7 @@ export default function (pi: ExtensionAPI) {
     releaseAgent(planningLock);
     releaseUi(planningLock);
     updateStatus(ctx, transaction, draft, planningLock.owner);
+    syncActiveTools();
     ctx.ui.notify("Midcompact transaction aborted; returned to anchor.", "info");
   }
 
@@ -673,6 +749,7 @@ export default function (pi: ExtensionAPI) {
     releaseAgent(planningLock);
     releaseUi(planningLock);
     updateStatus(ctx, transaction, draft, planningLock.owner);
+    syncActiveTools();
     ctx.ui.notify(commitNotice(nextState), "info");
   }
 
@@ -783,19 +860,18 @@ export default function (pi: ExtensionAPI) {
   // a tool action. The Agent acquires the lock at agent_start and releases it
   // at agent_settled.
 
-  // ---- Tool ----
+  // ---- Tools ----
 
   pi.registerTool({
     name: TOOL_NAME,
     label: "Midcompact",
     description: TOOL_DESCRIPTION,
-    parameters: Params,
-    async execute(_id: string, params: ToolParams, _signal: AbortSignal | undefined, _onUpdate: unknown, ctx: ExtensionContext) {
+    defaultActive: false,
+    parameters: PlanParams,
+    async execute(_id: string, params: PlanToolParams, _signal: AbortSignal | undefined, _onUpdate: unknown, ctx: ExtensionContext) {
       try {
         const request = params.request;
-        rejectExtraFields(request);
-        if (request.action === "recall_list") return toolResult(handleRecallList(request, ctx));
-        if (request.action === "recall_read") return toolResult(handleRecallRead(request, ctx));
+        rejectExtraFields(request, PLANNING_BRANCH_FIELDS);
         const restored = restoreTransaction(ctx.sessionManager.getBranch() as SessionEntry[]);
         const currentTx = withCompatDefaults(restored.transaction ?? transaction);
         if (!currentTx) return toolResult("No active midcompact transaction. Ask the user to run `/midcompact:start` first.");
@@ -827,6 +903,25 @@ export default function (pi: ExtensionAPI) {
           updateStatus(ctx, transaction, draft, planningLock.owner);
           return toolResult(formatPlanMutation(draft, result.op, result.changedId, snapshot.atoms));
         }
+        return toolResult("Unknown action.");
+      } catch (error) {
+        return toolResult(`Error: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    },
+  });
+
+  pi.registerTool({
+    name: RECALL_TOOL_NAME,
+    label: "Midcompact Recall",
+    description: RECALL_TOOL_DESCRIPTION,
+    defaultActive: false,
+    parameters: RecallParams,
+    async execute(_id: string, params: RecallToolParams, _signal: AbortSignal | undefined, _onUpdate: unknown, ctx: ExtensionContext) {
+      try {
+        const request = params.request;
+        rejectExtraFields(request, RECALL_BRANCH_FIELDS);
+        if (request.action === "recall_list") return toolResult(handleRecallList(request, ctx));
+        if (request.action === "recall_read") return toolResult(handleRecallRead(request, ctx));
         return toolResult("Unknown action.");
       } catch (error) {
         return toolResult(`Error: ${error instanceof Error ? error.message : String(error)}`);

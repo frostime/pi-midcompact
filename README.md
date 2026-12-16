@@ -106,7 +106,24 @@ From GitHub:
 pi install git:github.com/frostime/pi-midcompact
 ```
 
-Restart Pi or run `/reload` after installation. Requires Pi `1.5.0` or later.
+Restart Pi or run `/reload` after installation. Requires Pi `1.6.0` or later.
+
+### Settings
+
+By default, `pi-midcompact` activates its tools on demand so idle sessions carry no extra tool schemas:
+
+- `midcompact` (planning) is active only while a transaction is active (`/midcompact:start` until `/midcompact:commit` or `/midcompact:abort`).
+- `midcompact_recall` (original-history recall) is active only when the current branch has committed compression blocks.
+
+To keep both tools always active instead (for example, to avoid a one-time prompt-cache rebuild on providers that do not support mid-conversation tool additions), add the following to Pi's `settings.json` and run `/reload`:
+
+```json
+{
+  "npm:pi-midcompact": {
+    "activateToolsOnDemand": false
+  }
+}
+```
 
 ## Use It
 

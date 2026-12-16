@@ -22,18 +22,18 @@
 | **range** | plan 的成员:连续 atom 区间 + 替换摘要(±topic);summary 为空 = pending;边界不可就地修改 | `d1` | draft range、span、selection |
 | **block** | range 经人工 commit 后的永久形态;唯一可 recall 的对象 | `c0001` | compressed draft、commit result |
 
-## 动词(动作,11)
+## 动词(动作,11 — 分为两个工具)
 
-| 组 | 动作 | 语义 |
-|---|---|---|
-| 读锚点 | `inspect` | 分页清单:结构、体量、保护计数 |
-| | `measure` | 候选区间测量,**不改 plan** |
-| | `locate_ref` | 按 ref 直查一个 atom |
-| | `locate_search` | 合取(AND)过滤,至少一个 filter |
-| 改 plan | `plan_show` | 零字段:全部 range 的 brief 总览 |
-| | `plan_read` | 单 range 全文钻取(`range_id` 必填) |
-| | `plan_add` / `plan_update` / `plan_remove` | 增改删;update 只动 summary/topic,边界变更走 remove+add |
-| 读既成 | `recall_list` / `recall_read` | 列表 / 渲染,免事务 |
+| 工具 | 组 | 动作 | 语义 |
+|---|---|---|---|
+| `midcompact`（仅事务期激活） | 读锚点 | `inspect` | 分页清单:结构、体量、保护计数 |
+| | | `measure` | 候选区间测量,**不改 plan** |
+| | | `locate_ref` | 按 ref 直查一个 atom |
+| | | `locate_search` | 合取(AND)过滤,至少一个 filter |
+| | 改 plan | `plan_show` | 零字段:全部 range 的 brief 总览 |
+| | | `plan_read` | 单 range 全文钻取(`range_id` 必填) |
+| | | `plan_add` / `plan_update` / `plan_remove` | 增改删;update 只动 summary/topic,边界变更走 remove+add |
+| `midcompact_recall`（分支有 block 时激活） | 读既成 | `recall_list` / `recall_read` | 列表 / 渲染,免事务 |
 
 参数命名随动作走。禁止"一个参数表 + `op`/`detail` 模式位"的形态——那是字段合法性不可见、静默忽略的根源。
 

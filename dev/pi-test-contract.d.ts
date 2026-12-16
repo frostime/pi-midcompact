@@ -90,6 +90,7 @@ declare module "@earendil-works/pi-coding-agent" {
       name: string;
       label: string;
       description: string;
+      defaultActive?: boolean;
       parameters: unknown;
       execute(
         toolCallId: string,
@@ -103,7 +104,12 @@ declare module "@earendil-works/pi-coding-agent" {
     appendEntry<T = unknown>(customType: string, data?: T): void;
     setLabel(entryId: string, label: string | undefined): void;
     sendUserMessage(content: string | unknown[], options?: { deliverAs?: "steer" | "followUp" }): void;
+    getActiveTools(): string[];
+    setActiveTools(toolNames: string[]): void;
+    getSettings(): Record<string, unknown>;
   }
+
+  export const VERSION: string;
 
   export function buildSessionContext(
     entries: readonly SessionEntry[],

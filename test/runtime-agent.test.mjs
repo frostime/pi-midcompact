@@ -5,8 +5,12 @@ import { setupRuntime, user, assistant } from "./runtime-helpers.mjs";
 /** Drive the Agent-first workflow end-to-end via the tool surface. */
 async function runAgentFirstWorkflow(pi, toolCtx, commandCtx, { instructions } = {}) {
   await pi.emit("session_start", { reason: "startup" }, toolCtx);
+  assert.equal(pi.getActiveTools().includes("midcompact"), false);
+  assert.equal(pi.getActiveTools().includes("midcompact_recall"), false);
   toolCtx.ui.selectResults = [0]; // Agent direct (first option)
   await pi.commands.get("midcompact:start").handler((instructions ?? "").trim(), commandCtx);
+  assert.equal(pi.getActiveTools().includes("midcompact"), true);
+  assert.equal(pi.getActiveTools().includes("midcompact_recall"), false);
   assert.match(pi.sentUserMessages.at(-1), /read the `midcompact` skill before doing any planning work/i);
   const tool = pi.tools.get("midcompact");
 
@@ -75,6 +79,8 @@ test("Agent-first workflow: inspect → plan add (pending) → update → review
   assert.equal(sm.getBranch().some(e => e.customType === "midcompact-transaction"), false);
   assert.match(pi.labels.get(committedEntry.id), /^midcompact/);
   assert.equal(toolCtx.ui.statuses.has("midcompact"), false);
+  assert.equal(pi.getActiveTools().includes("midcompact"), false);
+  assert.equal(pi.getActiveTools().includes("midcompact_recall"), true);
   assert.ok(pi.entryRenderers.has("midcompact-state"));
   assert.equal(committedEntry.data.lastCommit.anchorUsage.percent, 70);
   assert.equal(committedEntry.data.lastCommit.anchorUsage.contextWindow, 100000);
@@ -88,16 +94,21 @@ test("Agent-first workflow: inspect → plan add (pending) → update → review
   assert.equal(projected.messages[1].content, "current work");
 
   await commandCtx.navigateTree("e2", { summarize: false });
+  assert.equal(pi.getActiveTools().includes("midcompact"), false);
+  assert.equal(pi.getActiveTools().includes("midcompact_recall"), false);
   const rolledBack = await pi.emit("context", { messages: structuredClone(rawMessages.slice(0, 2)) }, toolCtx);
   assert.equal(rolledBack, undefined);
 
   await commandCtx.navigateTree(committedLeaf, { summarize: false });
+  assert.equal(pi.getActiveTools().includes("midcompact"), false);
+  assert.equal(pi.getActiveTools().includes("midcompact_recall"), true);
   const restored = await pi.emit("context", { messages: structuredClone(rawMessages) }, toolCtx);
   assert.equal(restored.messages[0].customType, "midcompact-summary");
 
-  const search = await tool.execute("tc4", { request: { action: "recall_list" } }, null, null, toolCtx);
+  const recallTool = pi.tools.get("midcompact_recall");
+  const search = await recallTool.execute("tc4", { request: { action: "recall_list" } }, null, null, toolCtx);
   assert.match(search.content[0].text, /c0001/);
-  const recalled = await tool.execute("tc5", { request: { action: "recall_read", block: "c0001", detail: "full" } }, null, null, toolCtx);
+  const recalled = await recallTool.execute("tc5", { request: { action: "recall_read", block: "c0001", detail: "full" } }, null, null, toolCtx);
   assert.match(recalled.content[0].text, /old requirement/);
   assert.match(recalled.content[0].text, /old exploration/);
 
@@ -110,14 +121,20 @@ test("Agent-first workflow: inspect → plan add (pending) → update → review
   sm.leafId = newAssistantId;
 
   await pi.emit("session_start", { reason: "startup" }, toolCtx);
+  assert.equal(pi.getActiveTools().includes("midcompact"), false);
+  assert.equal(pi.getActiveTools().includes("midcompact_recall"), true);
   toolCtx.ui.selectResults = [0]; // Agent direct (first option)
   await pi.commands.get("midcompact:start").handler("", commandCtx);
+  assert.equal(pi.getActiveTools().includes("midcompact"), true);
+  assert.equal(pi.getActiveTools().includes("midcompact_recall"), true);
   const inspect2 = await tool.execute("tc-inspect2", { request: { action: "inspect" } }, null, null, toolCtx);
   assert.match(inspect2.content[0].text, /compressed.*protected|protected/);
   await tool.execute("tc-add2", { request: { action: "plan_add", start: "a0003", end: "a0004" } }, null, null, toolCtx);
   await tool.execute("tc-update2", { request: { action: "plan_update", range_id: "d1", summary: "New phase summarized." } }, null, null, toolCtx);
   await pi.emit("agent_settled", { type: "agent_settled" }, toolCtx);
   await pi.commands.get("midcompact:commit").handler("", commandCtx);
+  assert.equal(pi.getActiveTools().includes("midcompact"), false);
+  assert.equal(pi.getActiveTools().includes("midcompact_recall"), true);
 
   const latestStateEntry = [...entries].reverse().find(e => e.customType === "midcompact-state");
   assert.ok(latestStateEntry);
