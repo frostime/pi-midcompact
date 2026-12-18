@@ -6,6 +6,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-19
+
+### Changed
+
+- The midcompact skill uses `codemode` when available to batch read-only lookups and keep large intermediate results out of the model context.
+
 ## [0.8.0] - 2026-12-17
 
 ### Added
@@ -131,7 +137,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Made User-manual handoff expose stored summaries and endpoints without assuming the shared selection is provisional.
 - Rejected commits with pending summaries, invalid or overlapping ranges, or protected atoms.
 
-[Unreleased]: https://github.com/frostime/pi-midcompact/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/frostime/pi-midcompact/compare/v0.8.1...HEAD
+[0.8.1]: https://github.com/frostime/pi-midcompact/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/frostime/pi-midcompact/compare/v0.7.5...v0.8.0
 [0.7.5]: https://github.com/frostime/pi-midcompact/compare/v0.7.4...v0.7.5
 [0.7.4]: https://github.com/frostime/pi-midcompact/compare/v0.7.3...v0.7.4

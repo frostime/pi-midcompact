@@ -34,6 +34,8 @@ Replace only content whose compression serves the direction. Stop when the goal 
 
 Ground candidates in visible conversation or `locate_ref`/`locate_search`, not `inspect` landmarks alone. Use targeted lookups for missing content or unclear boundaries only when they could change selection. Drop uncertain candidates or ask if investigation would exceed the agreed effort. Use `measure` when relative size affects selection.
 
+If `codemode` is available, use it to batch read-only lookups when investigating multiple candidates or filtering large tool results. Return only relevant atom refs, evidence needed to judge the candidates, and any truncation notices. Otherwise, call `midcompact` directly.
+
 - Replace repetitive execution when results suffice. Retain useful request/conclusion text; summarize necessary findings absent from it.
 - Replace superseded discussion and detours. Retain rejection reasons that explain decisions or prevent repeated mistakes.
 
